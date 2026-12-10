@@ -1,4 +1,3 @@
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +14,7 @@ int readTemperature(FILE *in, double *x)
     char *end;
     double value;
     int ch;
+
     if (fgets(buffer, sizeof(buffer), in) == NULL)
     {
         if (ferror(in))
@@ -60,9 +60,8 @@ int readTemperature(FILE *in, double *x)
     return 1;
 }
 
-void processFile(const char filename[], double dqMax)
+void processStream(FILE *in, double dqMax)
 {
-    FILE *in;
     double x;
     double q;
     double previousQ = Q0;
@@ -73,25 +72,18 @@ void processFile(const char filename[], double dqMax)
     int errors = 0;
     int record = 0;
     int result;
-
-    in = fopen(filename, "r");
-    if (in == NULL)
-    {
-        fprintf(stderr, "Ошибка открытия файла %s\n", filename);
-        return;
-    }
-    printf("\n===== ОБРАБОТКА ФАЙЛА =====\n");
+    printf("\n===== ОБРАБОТКА ИЗМЕРЕНИЙ =====\n");
     while (1)
     {
         result = readTemperature(in, &x);
         if (result == 0)
         {
-            printf("\nДостигнут конец файла\n");
+            printf("\nДостигнут конец потока\n");
             break;
         }
         if (result == -2)
         {
-            fprintf(stderr, "\nОшибка чтения файла\n");
+            fprintf(stderr, "\nОшибка чтения потока\n");
             break;
         }
         record++;
@@ -144,10 +136,9 @@ void processFile(const char filename[], double dqMax)
         previousQ = q;
         first = 0;
     }
-    fclose(in);
     if (record == 0 && result == 0)
     {
-        fprintf(stderr, "Файл пуст\n");
+        fprintf(stderr, "Входной поток пуст\n");
         return;
     }
     printf("\n===== РЕЗУЛЬТАТЫ ОБРАБОТКИ =====\n");
@@ -159,4 +150,30 @@ void processFile(const char filename[], double dqMax)
         fprintf(stderr, "Внимание: требуется 50 показаний\n");
     }
     calculateStatistics(qValues, n);
+}
+
+void processFile(const char filename[], double dqMax)
+{
+    FILE *in;
+    if (strcmp(filename, "-") == 0)
+    {
+        printf("Введите измерения по одному на строку.\n");
+        processStream(stdin, dqMax);
+        if (feof(stdin))
+        {
+            clearerr(stdin);
+        }
+        return;
+    }
+    in = fopen(filename, "r");
+    if (in == NULL)
+    {
+        fprintf(stderr, "Ошибка открытия файла %s\n", filename);
+        return;
+    }
+    processStream(in, dqMax);
+    if (fclose(in) != 0)
+    {
+        fprintf(stderr, "Ошибка закрытия файла\n");
+    }
 }
