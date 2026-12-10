@@ -25,18 +25,20 @@ int printMeasurement(FILE *out, int record, double x,
                      double q, double previousQ,
                      int first, ProcessState state);
 /**
- * @brief Обрабатывает измерения из входного потока.
+ * @brief Выполняет потоковую обработку измерений.
  * @param in Входной поток.
  * @param out Дополнительный выходной поток или NULL.
  * @param dqMax Допустимое изменение Q.
+ * @return 1 - обработка завершена, 0 - ошибка.
  */
-void processStream(FILE *in, FILE *out, double dqMax);
+int processStream(FILE *in, FILE *out, double dqMax);
 /**
  * @brief Открывает потоки и запускает обработку.
  * @param filename Имя файла или "-" для stdin.
  * @param dqMax Допустимое изменение Q.
  * @param saveToFile Признак записи результатов в файл.
+ * @return 1 - успех, 0 - ошибка.
  */
-void processFile(const char filename[], double dqMax,
-                 int saveToFile);
+int processFile(const char filename[], double dqMax,
+                int saveToFile);
 #endif
