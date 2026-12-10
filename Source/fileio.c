@@ -59,18 +59,18 @@ int readTemperature(FILE *in, double *x)
 }
 int printMeasurement(FILE *out, int record, double x,
                      double q, double previousQ,
-                     int first, int state)
+                     int first, ProcessState state)
 {
     const char *stateName;
     switch (state)
     {
-        case 0:
+        case STATE_NORMAL:
             stateName = "НОРМА";
             break;
-        case 1:
+        case STATE_WARNING:
             stateName = "ПРЕДУПРЕЖДЕНИЕ";
             break;
-        case 2:
+        case STATE_ALARM:
             stateName = "ТРЕВОГА";
             break;
         default:
@@ -109,7 +109,7 @@ void processStream(FILE *in, FILE *out, double dqMax)
     double previousQ = Q0;
     double qValues[MAX_MEASUREMENTS];
     int first = 1;
-    int state;
+    ProcessState state;
     int n = 0;
     int errors = 0;
     int record = 0;
@@ -146,7 +146,7 @@ void processStream(FILE *in, FILE *out, double dqMax)
             continue;
         }
         q = calculateQ(x);
-        state = control(x, q, previousQ, first, dqMax);
+        state = determineState(x, q, previousQ, first, dqMax);
         if (!printMeasurement(stdout, record, x, q,
                               previousQ, first, state))
         {
