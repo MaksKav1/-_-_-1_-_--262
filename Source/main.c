@@ -1,10 +1,8 @@
-
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
 #include "config.h"
 #include "fileio.h"
-
 int main(void)
 {
     char filename[256] = "input.txt";
@@ -22,6 +20,7 @@ int main(void)
         printf("2. Изменить имя входного файла\n");
         printf("3. Изменить порог сигнализации\n");
         printf("4. Показать текущие настройки\n");
+        printf("5. Ввод измерений с клавиатуры\n");
         printf("0. Выход\n");
         printf("Ваш выбор: ");
         if (fgets(buffer, sizeof(buffer), stdin) == NULL)
@@ -41,11 +40,9 @@ int main(void)
                 break;
             case 2:
                 printf("Введите имя файла: ");
-
                 if (fgets(buffer, sizeof(buffer), stdin) != NULL)
                 {
                     buffer[strcspn(buffer, "\n")] = '\0';
-
                     if (strlen(buffer) > 0)
                     {
                         strcpy(filename, buffer);
@@ -59,7 +56,6 @@ int main(void)
                 break;
             case 3:
                 printf("Введите новый порог: ");
-
                 if (fgets(buffer, sizeof(buffer), stdin) != NULL)
                 {
                     if (sscanf(buffer, "%lf %c", &newDQ, &extra) == 1
@@ -70,8 +66,7 @@ int main(void)
                     }
                     else
                     {
-                        fprintf(stderr,
-                                "Некорректное значение порога\n");
+                        fprintf(stderr, "Некорректное значение порога\n");
                     }
                 }
                 break;
@@ -84,6 +79,9 @@ int main(void)
                        T_MIN, T_MAX);
                 printf("Нормальный диапазон: %.2f - %.2f\n",
                        T_LOW, T_HIGH);
+                break;
+            case 5:
+                processFile("-", dqMax);
                 break;
             case 0:
                 printf("Завершение программы\n");
