@@ -11,6 +11,8 @@ int main(void)
     double dqMax = DQ_MAX;
     double newDQ;
     int choice;
+    int saveToFile = 1;
+    int outputMode;
     printf("Программа мониторинга температуры реактора.\n");
     printf("Преобразование температуры X в показатель Q.\n");
     do
@@ -21,6 +23,7 @@ int main(void)
         printf("3. Изменить порог сигнализации\n");
         printf("4. Показать текущие настройки\n");
         printf("5. Ввод измерений с клавиатуры\n");
+        printf("6. Изменить режим вывода\n");
         printf("0. Выход\n");
         printf("Ваш выбор: ");
         if (fgets(buffer, sizeof(buffer), stdin) == NULL)
@@ -36,7 +39,7 @@ int main(void)
         switch (choice)
         {
             case 1:
-                processFile(filename, dqMax);
+                processFile(filename, dqMax, saveToFile);
                 break;
             case 2:
                 printf("Введите имя файла: ");
@@ -79,9 +82,29 @@ int main(void)
                        T_MIN, T_MAX);
                 printf("Нормальный диапазон: %.2f - %.2f\n",
                        T_LOW, T_HIGH);
+                printf("Режим вывода: %s\n",
+                       saveToFile ? "Экран и файл" : "Только экран");
                 break;
             case 5:
-                processFile("-", dqMax);
+                processFile("-", dqMax, saveToFile);
+                break;
+            case 6:
+                printf("0. Только экран\n");
+                printf("1. Экран и файл\n");
+                printf("Выберите режим вывода: ");
+                if (fgets(buffer, sizeof(buffer), stdin) != NULL)
+                {
+                    if (sscanf(buffer, "%d %c", &outputMode, &extra) == 1
+                        && (outputMode == 0 || outputMode == 1))
+                    {
+                        saveToFile = outputMode;
+                        printf("Режим вывода изменён\n");
+                    }
+                    else
+                    {
+                        fprintf(stderr, "Неверный режим вывода\n");
+                    }
+                }
                 break;
             case 0:
                 printf("Завершение программы\n");
