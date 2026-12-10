@@ -7,14 +7,12 @@
 #include "calculations.h"
 #include "statistics.h"
 #include "fileio.h"
-
 int readTemperature(FILE *in, double *x)
 {
     char buffer[256];
     char *end;
     double value;
     int ch;
-
     if (fgets(buffer, sizeof(buffer), in) == NULL)
     {
         if (ferror(in))
@@ -59,8 +57,52 @@ int readTemperature(FILE *in, double *x)
     *x = value;
     return 1;
 }
-
-void processStream(FILE *in, double dqMax)
+int printMeasurement(FILE *out, int record, double x,
+                     double q, double previousQ,
+                     int first, int state)
+{
+    const char *stateName;
+    switch (state)
+    {
+        case 0:
+            stateName = "НОРМА";
+            break;
+        case 1:
+            stateName = "ПРЕДУПРЕЖДЕНИЕ";
+            break;
+        case 2:
+            stateName = "ТРЕВОГА";
+            break;
+        default:
+            return 0;
+    }
+    if (fprintf(out, "\nИзмерение №%d\n", record) < 0)
+    {
+        return 0;
+    }
+    if (fprintf(out, "Температура X = %.2f\n", x) < 0)
+    {
+        return 0;
+    }
+    if (fprintf(out, "Показатель Q = %.2f\n", q) < 0)
+    {
+        return 0;
+    }
+    if (!first)
+    {
+        if (fprintf(out, "Изменение Q = %.2f\n",
+                    fabs(q - previousQ)) < 0)
+        {
+            return 0;
+        }
+    }
+    if (fprintf(out, "STATE: %s\n", stateName) < 0)
+    {
+        return 0;
+    }
+    return 1;
+}
+void processStream(FILE *in, FILE *out, double dqMax)
 {
     double x;
     double q;
@@ -83,7 +125,7 @@ void processStream(FILE *in, double dqMax)
         }
         if (result == -2)
         {
-            fprintf(stderr, "\nОшибка чтения потока\n");
+            fprintf(stderr, "Ошибка чтения потока\n");
             break;
         }
         record++;
@@ -105,28 +147,20 @@ void processStream(FILE *in, double dqMax)
         }
         q = calculateQ(x);
         state = control(x, q, previousQ, first, dqMax);
-        printf("\nИзмерение №%d\n", record);
-        printf("Температура X = %.2f\n", x);
-        printf("Показатель Q = %.2f\n", q);
-        if (!first)
+        if (!printMeasurement(stdout, record, x, q,
+                              previousQ, first, state))
         {
-            printf("Изменение Q = %.2f\n",
-                   fabs(q - previousQ));
+            fprintf(stderr, "Ошибка вывода результатов\n");
+            break;
         }
-        switch (state)
+        if (out != NULL)
         {
-            case 0:
-                printf("STATE: НОРМА\n");
+            if (!printMeasurement(out, record, x, q,
+                                  previousQ, first, state))
+            {
+                fprintf(stderr, "Ошибка записи результатов\n");
                 break;
-            case 1:
-                printf("STATE: ПРЕДУПРЕЖДЕНИЕ\n");
-                break;
-            case 2:
-                printf("STATE: ТРЕВОГА\n");
-                break;
-            default:
-                fprintf(stderr, "STATE: НЕИЗВЕСТНО\n");
-                break;
+            }
         }
         if (n < MAX_MEASUREMENTS)
         {
@@ -151,29 +185,67 @@ void processStream(FILE *in, double dqMax)
     }
     calculateStatistics(qValues, n);
 }
-
-void processFile(const char filename[], double dqMax)
+void processFile(const char filename[], double dqMax,
+                 int saveToFile)
 {
     FILE *in;
+    FILE *out = NULL;
+    if (saveToFile &&
+        (strcmp(filename, "output.txt") == 0 ||
+         strcmp(filename, "./output.txt") == 0))
+    {
+        fprintf(stderr, "Входной и выходной файлы совпадают\n");
+        return;
+    }
     if (strcmp(filename, "-") == 0)
     {
+        in = stdin;
         printf("Введите измерения по одному на строку.\n");
-        processStream(stdin, dqMax);
-        if (feof(stdin))
+    }
+    else
+    {
+        in = fopen(filename, "r");
+        if (in == NULL)
         {
-            clearerr(stdin);
+            fprintf(stderr, "Ошибка открытия файла %s\n",
+                    filename);
+            return;
         }
-        return;
     }
-    in = fopen(filename, "r");
-    if (in == NULL)
+    if (saveToFile)
     {
-        fprintf(stderr, "Ошибка открытия файла %s\n", filename);
-        return;
+        out = fopen("output.txt", "w");
+        if (out == NULL)
+        {
+            fprintf(stderr, "Ошибка открытия output.txt\n");
+            if (in != stdin)
+            {
+                fclose(in);
+            }
+            return;
+        }
     }
-    processStream(in, dqMax);
-    if (fclose(in) != 0)
+    processStream(in, out, dqMax);
+    if (in != stdin)
     {
-        fprintf(stderr, "Ошибка закрытия файла\n");
+        if (fclose(in) != 0)
+        {
+            fprintf(stderr, "Ошибка закрытия входного файла\n");
+        }
+    }
+    else
+    {
+        clearerr(stdin);
+    }
+    if (out != NULL)
+    {
+        if (fclose(out) != 0)
+        {
+            fprintf(stderr, "Ошибка закрытия output.txt\n");
+        }
+        else
+        {
+            printf("Файл output.txt закрыт\n");
+        }
     }
 }
