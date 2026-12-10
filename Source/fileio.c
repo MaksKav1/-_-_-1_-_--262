@@ -1,3 +1,4 @@
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,7 +15,6 @@ int readTemperature(FILE *in, double *x)
     char *end;
     double value;
     int ch;
-
     if (fgets(buffer, sizeof(buffer), in) == NULL)
     {
         if (ferror(in))
@@ -77,7 +77,7 @@ void processFile(const char filename[], double dqMax)
     in = fopen(filename, "r");
     if (in == NULL)
     {
-        printf("Ошибка открытия файла %s\n", filename);
+        fprintf(stderr, "Ошибка открытия файла %s\n", filename);
         return;
     }
     printf("\n===== ОБРАБОТКА ФАЙЛА =====\n");
@@ -91,20 +91,23 @@ void processFile(const char filename[], double dqMax)
         }
         if (result == -2)
         {
-            printf("\nОшибка чтения файла\n");
+            fprintf(stderr, "\nОшибка чтения файла\n");
             break;
         }
         record++;
         if (result == -1)
         {
-            printf("Запись №%d: некорректные данные\n", record);
+            fprintf(stderr,
+                    "Запись №%d: некорректные данные\n",
+                    record);
             errors++;
             continue;
         }
         if (x < T_MIN || x > T_MAX)
         {
-            printf("Запись №%d: температура вне диапазона\n",
-                   record);
+            fprintf(stderr,
+                    "Запись №%d: температура вне диапазона\n",
+                    record);
             errors++;
             continue;
         }
@@ -130,7 +133,7 @@ void processFile(const char filename[], double dqMax)
                 printf("STATE: ТРЕВОГА\n");
                 break;
             default:
-                printf("STATE: НЕИЗВЕСТНО\n");
+                fprintf(stderr, "STATE: НЕИЗВЕСТНО\n");
                 break;
         }
         if (n < MAX_MEASUREMENTS)
@@ -144,7 +147,7 @@ void processFile(const char filename[], double dqMax)
     fclose(in);
     if (record == 0 && result == 0)
     {
-        printf("Файл пуст\n");
+        fprintf(stderr, "Файл пуст\n");
         return;
     }
     printf("\n===== РЕЗУЛЬТАТЫ ОБРАБОТКИ =====\n");
@@ -153,7 +156,7 @@ void processFile(const char filename[], double dqMax)
     printf("Ошибочных записей: %d\n", errors);
     if (n != MAX_MEASUREMENTS)
     {
-        printf("Внимание: требуется 50 показаний\n");
+        fprintf(stderr, "Внимание: требуется 50 показаний\n");
     }
     calculateStatistics(qValues, n);
 }
