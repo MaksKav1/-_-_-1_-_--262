@@ -1,7 +1,6 @@
 #include <math.h>
 #include "config.h"
 #include "calculations.h"
-
 double calculateQ(double x)
 {
     if (x < T_LOW)
@@ -19,20 +18,20 @@ double calculateQ(double x)
             + Q_HIGH_OFFSET;
     }
 }
-
-int control(double x, double q, double previousQ,
-            int first, double dqMax)
+ProcessState determineState(double x, double q,
+                            double previousQ,
+                            int first, double dqMax)
 {
     if (!first && fabs(q - previousQ) > dqMax)
     {
-        return 2;
+        return STATE_ALARM;
     }
     else if (x < T_LOW || x > T_HIGH)
     {
-        return 1;
+        return STATE_WARNING;
     }
     else
     {
-        return 0;
+        return STATE_NORMAL;
     }
 }
