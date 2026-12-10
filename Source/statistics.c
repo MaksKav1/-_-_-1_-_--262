@@ -1,48 +1,49 @@
 #include <stdio.h>
 #include "config.h"
 #include "statistics.h"
-
-void calculateStatistics(const double q[], int n)
+Statistics updateStatistics(Statistics stats, double q)
 {
-    double sum = 0.0;
-    double average;
-    double minimum;
-    double maximum;
-    double range;
-    int count = 0;
-    int i;
-
-    if (n <= STAT_END)
+    if (stats.count == 0)
     {
-        printf("\nНедостаточно данных для статистики\n");
-        printf("Необходимо минимум %d показаний\n",
-               STAT_END + 1);
-        return;
+        stats.min = q;
+        stats.max = q;
     }
-    minimum = q[STAT_START];
-    maximum = q[STAT_START];
-    for (i = STAT_START; i <= STAT_END; i++)
+    else
     {
-        sum += q[i];
-        count++;
-
-        if (q[i] < minimum)
+        if (q < stats.min)
         {
-            minimum = q[i];
+            stats.min = q;
         }
-
-        if (q[i] > maximum)
+        if (q > stats.max)
         {
-            maximum = q[i];
+            stats.max = q;
         }
     }
-    average = sum / count;
-    range = maximum - minimum;
-    printf("\n===== СТАТИСТИЧЕСКИЙ АНАЛИЗ =====\n");
-    printf("Интервал: Q[%d..%d]\n", STAT_START, STAT_END);
-    printf("Количество значений: %d\n", count);
-    printf("Среднее значение: %.2f\n", average);
-    printf("Минимальное значение: %.2f\n", minimum);
-    printf("Максимальное значение: %.2f\n", maximum);
-    printf("Размах: %.2f\n", range);
+    stats.sum += q;
+    stats.count++;
+    return stats;
+}
+Statistics calculateStatistics(Statistics stats)
+{
+    if (stats.count > 0)
+    {
+        stats.avg = stats.sum / stats.count;
+        stats.range = stats.max - stats.min;
+    }
+    return stats;
+}
+int printStatistics(FILE *out, Statistics stats)
+{
+    return fprintf(out,
+                   "\n===== СТАТИСТИЧЕСКИЙ АНАЛИЗ =====\n"
+                   "Интервал: Q[%d..%d]\n"
+                   "Количество значений: %d\n"
+                   "Среднее значение: %.2f\n"
+                   "Минимальное значение: %.2f\n"
+                   "Максимальное значение: %.2f\n"
+                   "Размах: %.2f\n",
+                   STAT_START, STAT_END,
+                   stats.count, stats.avg,
+                   stats.min, stats.max,
+                   stats.range) >= 0;
 }
