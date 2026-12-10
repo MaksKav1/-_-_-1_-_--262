@@ -102,12 +102,12 @@ int printMeasurement(FILE *out, int record, double x,
     }
     return 1;
 }
-void processStream(FILE *in, FILE *out, double dqMax)
+int processStream(FILE *in, FILE *out, double dqMax)
 {
     double x;
     double q;
     double previousQ = Q0;
-    double qValues[MAX_MEASUREMENTS];
+    Statistics stats = {0};
     int first = 1;
     ProcessState state;
     int n = 0;
@@ -126,7 +126,7 @@ void processStream(FILE *in, FILE *out, double dqMax)
         if (result == -2)
         {
             fprintf(stderr, "Ошибка чтения потока\n");
-            break;
+            return 0;
         }
         record++;
         if (result == -1)
@@ -151,7 +151,7 @@ void processStream(FILE *in, FILE *out, double dqMax)
                               previousQ, first, state))
         {
             fprintf(stderr, "Ошибка вывода результатов\n");
-            break;
+            return 0;
         }
         if (out != NULL)
         {
@@ -159,21 +159,21 @@ void processStream(FILE *in, FILE *out, double dqMax)
                                   previousQ, first, state))
             {
                 fprintf(stderr, "Ошибка записи результатов\n");
-                break;
+                return 0;
             }
         }
-        if (n < MAX_MEASUREMENTS)
+        if (n >= STAT_START && n <= STAT_END)
         {
-            qValues[n] = q;
+            stats = updateStatistics(stats, q);
         }
         n++;
         previousQ = q;
         first = 0;
     }
-    if (record == 0 && result == 0)
+    if (record == 0)
     {
         fprintf(stderr, "Входной поток пуст\n");
-        return;
+        return 0;
     }
     printf("\n===== РЕЗУЛЬТАТЫ ОБРАБОТКИ =====\n");
     printf("Всего записей: %d\n", record);
@@ -183,19 +183,40 @@ void processStream(FILE *in, FILE *out, double dqMax)
     {
         fprintf(stderr, "Внимание: требуется 50 показаний\n");
     }
-    calculateStatistics(qValues, n);
+    if (stats.count != STAT_END - STAT_START + 1)
+    {
+        fprintf(stderr,
+                "Недостаточно данных для статистики\n");
+        return 1;
+    }
+    stats = calculateStatistics(stats);
+    if (!printStatistics(stdout, stats))
+    {
+        fprintf(stderr, "Ошибка вывода статистики\n");
+        return 0;
+    }
+    if (out != NULL)
+    {
+        if (!printStatistics(out, stats))
+        {
+            fprintf(stderr, "Ошибка записи статистики\n");
+            return 0;
+        }
+    }
+    return 1;
 }
-void processFile(const char filename[], double dqMax,
-                 int saveToFile)
+int processFile(const char filename[], double dqMax,
+                int saveToFile)
 {
     FILE *in;
     FILE *out = NULL;
+    int result;
     if (saveToFile &&
         (strcmp(filename, "output.txt") == 0 ||
          strcmp(filename, "./output.txt") == 0))
     {
         fprintf(stderr, "Входной и выходной файлы совпадают\n");
-        return;
+        return 0;
     }
     if (strcmp(filename, "-") == 0)
     {
@@ -209,7 +230,7 @@ void processFile(const char filename[], double dqMax,
         {
             fprintf(stderr, "Ошибка открытия файла %s\n",
                     filename);
-            return;
+            return 0;
         }
     }
     if (saveToFile)
@@ -222,15 +243,16 @@ void processFile(const char filename[], double dqMax,
             {
                 fclose(in);
             }
-            return;
+            return 0;
         }
     }
-    processStream(in, out, dqMax);
+    result = processStream(in, out, dqMax);
     if (in != stdin)
     {
         if (fclose(in) != 0)
         {
             fprintf(stderr, "Ошибка закрытия входного файла\n");
+            result = 0;
         }
     }
     else
@@ -242,10 +264,12 @@ void processFile(const char filename[], double dqMax,
         if (fclose(out) != 0)
         {
             fprintf(stderr, "Ошибка закрытия output.txt\n");
+            result = 0;
         }
-        else
+        else if (result)
         {
-            printf("Файл output.txt закрыт\n");
+            printf("Результаты записаны в output.txt\n");
         }
     }
+    return result;
 }
