@@ -1,6 +1,7 @@
 #ifndef FILEIO_H
 #define FILEIO_H
 #include <stdio.h>
+#include "calculations.h"
 /**
  * @brief Считывает очередное значение температуры.
  * @param in Входной поток.
@@ -17,12 +18,12 @@ int readTemperature(FILE *in, double *x);
  * @param q Значение Q.
  * @param previousQ Предыдущее значение Q.
  * @param first Признак первого измерения.
- * @param state Код состояния.
+ * @param state Состояние процесса.
  * @return 1 - успех, 0 - ошибка вывода.
  */
 int printMeasurement(FILE *out, int record, double x,
                      double q, double previousQ,
-                     int first, int state);
+                     int first, ProcessState state);
 /**
  * @brief Обрабатывает измерения из входного потока.
  * @param in Входной поток.
