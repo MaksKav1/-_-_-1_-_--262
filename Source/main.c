@@ -1,3 +1,4 @@
+
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -12,7 +13,6 @@ int main(void)
     double dqMax = DQ_MAX;
     double newDQ;
     int choice;
-
     printf("Программа мониторинга температуры реактора.\n");
     printf("Преобразование температуры X в показатель Q.\n");
     do
@@ -30,7 +30,7 @@ int main(void)
         }
         if (sscanf(buffer, "%d %c", &choice, &extra) != 1)
         {
-            printf("Ошибка ввода\n");
+            fprintf(stderr, "Ошибка ввода\n");
             choice = -1;
             continue;
         }
@@ -41,6 +41,7 @@ int main(void)
                 break;
             case 2:
                 printf("Введите имя файла: ");
+
                 if (fgets(buffer, sizeof(buffer), stdin) != NULL)
                 {
                     buffer[strcspn(buffer, "\n")] = '\0';
@@ -52,7 +53,7 @@ int main(void)
                     }
                     else
                     {
-                        printf("Ошибка имени файла\n");
+                        fprintf(stderr, "Ошибка имени файла\n");
                     }
                 }
                 break;
@@ -69,7 +70,8 @@ int main(void)
                     }
                     else
                     {
-                        printf("Некорректное значение порога\n");
+                        fprintf(stderr,
+                                "Некорректное значение порога\n");
                     }
                 }
                 break;
@@ -87,7 +89,7 @@ int main(void)
                 printf("Завершение программы\n");
                 break;
             default:
-                printf("Неверный пункт меню\n");
+                fprintf(stderr, "Неверный пункт меню\n");
                 break;
         }
     } while (choice != 0);
