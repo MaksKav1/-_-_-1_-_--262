@@ -77,15 +77,11 @@ int printMeasurement(FILE *out, int record, double x,
         default:
             return 0;
     }
-    if (fprintf(out, "\nИзмерение №%d\n", record) < 0)
-    {
-        return 0;
-    }
-    if (fprintf(out, "Температура X = %.2f\n", x) < 0)
-    {
-        return 0;
-    }
-    if (fprintf(out, "Показатель Q = %.2f\n", q) < 0)
+    if (fprintf(out,
+                "\nИзмерение №%d\n"
+                "Температура X = %.2f\n"
+                "Показатель Q = %.2f\n",
+                record, x, q) < 0)
     {
         return 0;
     }
@@ -97,24 +93,97 @@ int printMeasurement(FILE *out, int record, double x,
             return 0;
         }
     }
-    if (fprintf(out, "STATE: %s\n", stateName) < 0)
+    return fprintf(out, "STATE: %s\n", stateName) >= 0;
+}
+int printSummary(int record, int processed, int errors)
+{
+    if (printf("\n===== РЕЗУЛЬТАТЫ ОБРАБОТКИ =====\n"
+               "Всего записей: %d\n"
+               "Обработано измерений: %d\n"
+               "Ошибочных записей: %d\n",
+               record, processed, errors) < 0)
     {
+        fprintf(stderr, "Ошибка вывода итоговой сводки\n");
+        return 0;
+    }
+    if (processed != MAX_MEASUREMENTS)
+    {
+        fprintf(stderr, "Внимание: требуется %d показаний\n",
+                MAX_MEASUREMENTS);
+    }
+    return 1;
+}
+int processRecord(FILE *out, int readResult, double x,
+                  double dqMax, StreamContext *context)
+{
+    double q;
+    ProcessState state;
+    context->record++;
+    if (readResult == -1)
+    {
+        fprintf(stderr,
+                "Запись №%d: некорректные данные\n",
+                context->record);
+        context->errors++;
+        return 1;
+    }
+    if (x < T_MIN || x > T_MAX)
+    {
+        fprintf(stderr,
+                "Запись №%d: температура вне диапазона\n",
+                context->record);
+        context->errors++;
+        return 1;
+    }
+    q = calculateQ(x);
+    state = determineState(x, q,
+                           context->previousQ,
+                           context->first, dqMax);
+    if (!printMeasurement(stdout, context->record, x, q,
+                          context->previousQ,
+                          context->first, state) ||
+        (out != NULL &&
+         !printMeasurement(out, context->record, x, q,
+                           context->previousQ,
+                           context->first, state)))
+    {
+        fprintf(stderr, "Ошибка вывода или записи результатов\n");
+        return 0;
+    }
+    if (context->processed >= STAT_START &&
+        context->processed <= STAT_END)
+    {
+        context->stats = updateStatistics(context->stats, q);
+    }
+    context->processed++;
+    context->previousQ = q;
+    context->first = false;
+    return 1;
+}
+int printFinalStatistics(FILE *out, Statistics stats)
+{
+    if (stats.count != STAT_END - STAT_START + 1)
+    {
+        fprintf(stderr,
+                "Недостаточно данных для статистики\n");
+        return 1;
+    }
+    stats = calculateStatistics(stats);
+    if (!printStatistics(stdout, stats) ||
+        (out != NULL && !printStatistics(out, stats)))
+    {
+        fprintf(stderr, "Ошибка вывода или записи статистики\n");
         return 0;
     }
     return 1;
 }
 int processStream(FILE *in, FILE *out, double dqMax)
 {
-    double x;
-    double q;
-    double previousQ = Q0;
-    Statistics stats = {0};
-    bool first = true;
-    ProcessState state;
-    int n = 0;
-    int errors = 0;
-    int record = 0;
+    double x = 0.0;
     int result;
+    StreamContext context = {0};
+    context.previousQ = Q0;
+    context.first = true;
     printf("\n===== ОБРАБОТКА ИЗМЕРЕНИЙ =====\n");
     while (1)
     {
@@ -129,82 +198,23 @@ int processStream(FILE *in, FILE *out, double dqMax)
             fprintf(stderr, "Ошибка чтения потока\n");
             return 0;
         }
-        record++;
-        if (result == -1)
+        if (!processRecord(out, result, x, dqMax, &context))
         {
-            fprintf(stderr,
-                    "Запись №%d: некорректные данные\n",
-                    record);
-            errors++;
-            continue;
-        }
-        if (x < T_MIN || x > T_MAX)
-        {
-            fprintf(stderr,
-                    "Запись №%d: температура вне диапазона\n",
-                    record);
-            errors++;
-            continue;
-        }
-        q = calculateQ(x);
-        state = determineState(x, q, previousQ, first, dqMax);
-        if (!printMeasurement(stdout, record, x, q,
-                              previousQ, first, state))
-        {
-            fprintf(stderr, "Ошибка вывода результатов\n");
             return 0;
         }
-        if (out != NULL)
-        {
-            if (!printMeasurement(out, record, x, q,
-                                  previousQ, first, state))
-            {
-                fprintf(stderr, "Ошибка записи результатов\n");
-                return 0;
-            }
-        }
-        if (n >= STAT_START && n <= STAT_END)
-        {
-            stats = updateStatistics(stats, q);
-        }
-        n++;
-        previousQ = q;
-        first = false;
     }
-    if (record == 0)
+    if (context.record == 0)
     {
         fprintf(stderr, "Входной поток пуст\n");
         return 0;
     }
-    printf("\n===== РЕЗУЛЬТАТЫ ОБРАБОТКИ =====\n");
-    printf("Всего записей: %d\n", record);
-    printf("Обработано измерений: %d\n", n);
-    printf("Ошибочных записей: %d\n", errors);
-    if (n != MAX_MEASUREMENTS)
+    if (!printSummary(context.record,
+                      context.processed,
+                      context.errors))
     {
-        fprintf(stderr, "Внимание: требуется 50 показаний\n");
-    }
-    if (stats.count != STAT_END - STAT_START + 1)
-    {
-        fprintf(stderr,
-                "Недостаточно данных для статистики\n");
-        return 1;
-    }
-    stats = calculateStatistics(stats);
-    if (!printStatistics(stdout, stats))
-    {
-        fprintf(stderr, "Ошибка вывода статистики\n");
         return 0;
     }
-    if (out != NULL)
-    {
-        if (!printStatistics(out, stats))
-        {
-            fprintf(stderr, "Ошибка записи статистики\n");
-            return 0;
-        }
-    }
-    return 1;
+    return printFinalStatistics(out, context.stats);
 }
 int processFile(const char filename[], double dqMax,
                 int saveToFile)
