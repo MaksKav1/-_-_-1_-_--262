@@ -3,6 +3,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <math.h>
+#include <stdbool.h>
 #include "config.h"
 #include "calculations.h"
 #include "statistics.h"
@@ -59,7 +60,7 @@ int readTemperature(FILE *in, double *x)
 }
 int printMeasurement(FILE *out, int record, double x,
                      double q, double previousQ,
-                     int first, ProcessState state)
+                     bool first, ProcessState state)
 {
     const char *stateName;
     switch (state)
@@ -108,7 +109,7 @@ int processStream(FILE *in, FILE *out, double dqMax)
     double q;
     double previousQ = Q0;
     Statistics stats = {0};
-    int first = 1;
+    bool first = true;
     ProcessState state;
     int n = 0;
     int errors = 0;
@@ -168,7 +169,7 @@ int processStream(FILE *in, FILE *out, double dqMax)
         }
         n++;
         previousQ = q;
-        first = 0;
+        first = false;
     }
     if (record == 0)
     {
