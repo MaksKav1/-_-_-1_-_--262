@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdbool.h>
 #include "config.h"
 #include "calculations.h"
 double calculateQ(double x)
@@ -20,7 +21,7 @@ double calculateQ(double x)
 }
 ProcessState determineState(double x, double q,
                             double previousQ,
-                            int first, double dqMax)
+                            bool first, double dqMax)
 {
     if (!first && fabs(q - previousQ) > dqMax)
     {
