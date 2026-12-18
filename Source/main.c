@@ -1,95 +1,64 @@
+#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <math.h>
-#include <string.h>
+#include <windows.h>
 #include "config.h"
+#include "calculations.h"
 #include "fileio.h"
+
+void printState(int state)
+{
+    switch (state)
+    {
+        case 0:
+            printf("Состояние: НОРМА\n");
+            break;
+        case 1:
+            printf("Состояние: ПРЕДУПРЕЖДЕНИЕ\n");
+            break;
+        case 2:
+            printf("Состояние: ТРЕВОГА\n");
+            break;
+    }
+}
 
 int main(void)
 {
-    char filename[256] = "input.txt";
-    char buffer[256];
-    char extra;
-    double dqMax = DQ_MAX;
-    double newDQ;
-    int choice;
-
-    printf("Программа мониторинга температуры реактора.\n");
-    printf("Преобразование температуры X в показатель Q.\n");
-    do
+    double x;
+    double q;
+    double previousQ = Q0;
+    int state;
+    int first = 1;
+    SetConsoleCP(CP_UTF8);
+    SetConsoleOutputCP(CP_UTF8);
+    printf("Мониторинг температуры реактора\n");
+    for (int i = 0; i < 2; i++)
     {
-        printf("\n===== МОНИТОРИНГ РЕАКТОРА =====\n");
-        printf("1. Обработать файл измерений\n");
-        printf("2. Изменить имя входного файла\n");
-        printf("3. Изменить порог сигнализации\n");
-        printf("4. Показать текущие настройки\n");
-        printf("0. Выход\n");
-        printf("Ваш выбор: ");
-        if (fgets(buffer, sizeof(buffer), stdin) == NULL)
-        {
-            break;
-        }
-        if (sscanf(buffer, "%d %c", &choice, &extra) != 1)
+        printf("\nИзмерение №%d\n", i + 1);
+        printf("Введите температуру X: ");
+        if (readTemperature(stdin, &x) != 1)
         {
             printf("Ошибка ввода\n");
-            choice = -1;
-            continue;
+            return 1;
         }
-        switch (choice)
+        if (x < T_MIN || x > T_MAX)
         {
-            case 1:
-                processFile(filename, dqMax);
-                break;
-            case 2:
-                printf("Введите имя файла: ");
-                if (fgets(buffer, sizeof(buffer), stdin) != NULL)
-                {
-                    buffer[strcspn(buffer, "\n")] = '\0';
-
-                    if (strlen(buffer) > 0)
-                    {
-                        strcpy(filename, buffer);
-                        printf("Имя файла изменено\n");
-                    }
-                    else
-                    {
-                        printf("Ошибка имени файла\n");
-                    }
-                }
-                break;
-            case 3:
-                printf("Введите новый порог: ");
-
-                if (fgets(buffer, sizeof(buffer), stdin) != NULL)
-                {
-                    if (sscanf(buffer, "%lf %c", &newDQ, &extra) == 1
-                        && isfinite(newDQ) && newDQ > 0)
-                    {
-                        dqMax = newDQ;
-                        printf("Порог изменён\n");
-                    }
-                    else
-                    {
-                        printf("Некорректное значение порога\n");
-                    }
-                }
-                break;
-            case 4:
-                printf("\n===== НАСТРОЙКИ =====\n");
-                printf("Входной файл: %s\n", filename);
-                printf("Базовое значение Q0: %.2f\n", Q0);
-                printf("Порог сигнализации: %.2f\n", dqMax);
-                printf("Диапазон температуры: %.2f - %.2f\n",
-                       T_MIN, T_MAX);
-                printf("Нормальный диапазон: %.2f - %.2f\n",
-                       T_LOW, T_HIGH);
-                break;
-            case 0:
-                printf("Завершение программы\n");
-                break;
-            default:
-                printf("Неверный пункт меню\n");
-                break;
+            printf("Температура вне допустимого диапазона\n");
+            return 1;
         }
-    } while (choice != 0);
+        q = calculateQ(x);
+        state = control(x, q, previousQ, first, DQ_MAX);
+        printf("X = %.2f\n", x);
+        printf("Q = %.2f\n", q);
+        if (!first)
+        {
+            printf("Изменение Q = %.2f\n",
+                   fabs(q - previousQ));
+        }
+        printState(state);
+        previousQ = q;
+        first = 0;
+    }
+
     return 0;
 }
