@@ -1,7 +1,11 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <math.h>
+
+#ifdef _WIN32
 #include <windows.h>
+#endif
+
 #include "config.h"
 #include "calculations.h"
 #include "fileio.h"
@@ -29,8 +33,12 @@ int main(void)
     double previousQ = Q0;
     int state;
     int first = 1;
+
+#ifdef _WIN32
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
+#endif
+    
     printf("Мониторинг температуры реактора\n");
     for (int i = 0; i < 2; i++)
     {
@@ -59,6 +67,5 @@ int main(void)
         previousQ = q;
         first = 0;
     }
-
     return 0;
 }
